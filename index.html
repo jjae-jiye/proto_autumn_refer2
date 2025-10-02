@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"/>
+  <title>모션 디텍션 타이포 - 민감도 ↑</title>
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.2/lib/p5.min.js"></script>
+  <style>
+    html,body { margin:0; height:100%; background:#0f0f11; color:#fff; overflow:hidden; }
+  </style>
+</head>
+<body>
+<script>
+let video, prevFrame;
+let reveal = 0.02;             // 시작할 때도 살짝 보이도록
+let threshold = 8;            // 👉 민감도 크게 (낮출수록 잘 반응)
+let decay = 0.005;            // 👉 더 천천히 사라짐
+let lastAvg = 0;              // 디버그 표시용
+
+function setup() {
+  pixelDensity(1); // 레티나 보정
+  createCanvas(windowWidth, windowHeight);
+  video = createCapture(VIDEO);
+  video.size(320, 240);
+  video.hide();
+  textAlign(CENTER, CENTER);
+}
+
+function draw() {
+  background(15);
+
+  // 우하단 웹캠 프리뷰
+  const pw = 220, ph = 165, px = width - pw - 20, py = height - ph - 20;
+  image(video, px, py, pw, ph);
+
+  // 움직임 감지
+  video.loadPixels();
+  if (video.pixels.length > 0) {
+    if (prevFrame) {
+      let diffSum = 0;
+      for (let i = 0; i < video.pixels.length; i += 4) {
+        diffSum += Math.abs(video.pixels[i] - prevFrame[i]);
+      }
+      const pixelCount = video.pixels.length / 4;
+      const avgDiff = diffSum / pixelCount;
+      lastAvg = avgDiff;
+
+      if (avgDiff > threshold) {
+        reveal = min(1, reveal + 0.05); // 👉 훨씬 빠르게 드러남
+      }
+    }
+    prevFrame = video.pixels.slice();
+  }
+
+  // 자연 감쇠
+  reveal = max(0, reveal - decay);
+
+  // 타이포 표시
+  noStroke();
+  fill(255, 200 * reveal);
+  textSize(width / 15);
+  text("보려면 손을 흔들어주세요", width/2, height/2 - 80);
+
+  fill(200, 180 * reveal);
+  textSize(width / 25);
+  text("진실은 잠시 드러났다가 다시 가려집니다", width/2, height/2);
+
+  fill(150, 150 * reveal);
+  textSize(width / 35);
+  text("揮手 — 흔들림 속에서만 보이게 됩니다", width/2, height/2 + 60);
+
+  // 디버그
+  push();
+  textAlign(LEFT, TOP);
+  textSize(14);
+  fill(255, 180);
+  text(`avgDiff: ${lastAvg.toFixed(1)} | threshold: ${threshold} | reveal: ${reveal.toFixed(2)}`, 16, 12);
+  pop();
+}
+
+function windowResized() {
+  resizeCanvas(windowWidth, windowHeight);
+}
+</script>
+</body>
+</html>
